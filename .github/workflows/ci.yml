@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux-offline-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Verify required root files
+        run: |
+          for f in README.md LICENSE CHANGELOG.md CONTRIBUTING.md SECURITY.md ROADMAP.md CODE_OF_CONDUCT.md Makefile package.json; do
+            test -f "$f" || { echo "Missing required root file: $f"; exit 1; }
+          done
+
+      - name: Verify self-contained .gitignore
+        run: |
+          git -c core.excludesFile=/dev/null check-ignore -q .cache/watcher.lock
+          git -c core.excludesFile=/dev/null check-ignore -q .envs/test.json
+
+      - name: Run lint, unit tests, sanitization & docs-check
+        run: |
+          make lint
+          make test
+          make docs-check
+
+  macos-native-verify:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Run full check suite including native Swift, flock handover & SIGKILL orphan tests
+        run: make check

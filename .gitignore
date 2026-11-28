@@ -1,0 +1,19 @@
+# Dependencies & runtime caches
+node_modules/
+.cache/
+.envs/
+
+# Build & local test artifacts
+*.tmp
+*.log
+.DS_Store
+herdr-lock-detach
+herdr-lock-detach-*
+watcher.lock
+.build.lock/
+
+# Editor / IDE state
+.vscode/
+.idea/
+*.swp
+*.swo
