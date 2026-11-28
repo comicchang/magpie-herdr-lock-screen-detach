@@ -150,7 +150,7 @@ func verifyKernelHerdrProcess(pid: pid_t, expectedUid: uid_t) -> Bool {
     return URL(fileURLWithPath: realPath).lastPathComponent == "herdr"
 }
 
-func runPs(_ arguments: [String]) -> String {
+func runPs(_ arguments: [String], timeoutSeconds: TimeInterval = 3.0) -> String {
     let task = Process()
     task.executableURL = URL(fileURLWithPath: "/bin/ps")
     task.arguments = arguments
@@ -162,9 +162,18 @@ func runPs(_ arguments: [String]) -> String {
     } catch {
         return ""
     }
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    task.waitUntilExit()
-    return String(data: data, encoding: .utf8) ?? ""
+    let sem = DispatchSemaphore(value: 0)
+    var outData = Data()
+    DispatchQueue.global(qos: .utility).async {
+        outData = pipe.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        sem.signal()
+    }
+    if sem.wait(timeout: .now() + timeoutSeconds) == .timedOut {
+        task.terminate()
+        return ""
+    }
+    return String(data: outData, encoding: .utf8) ?? ""
 }
 
 func parseAllAncestors(_ output: String) -> [pid_t: (ppid: pid_t, comm: String)] {
@@ -602,8 +611,15 @@ func installShutdownSources(watchParent: Bool, initialPpid: pid_t) {
     }
     procSrc.resume()
     retainedSources.append(procSrc)
+    // Close startup TOCTOU window: parent may have exited before kqueue armed.
+    if getppid() != initialPpid {
+        logLine("parent process (pid=\(initialPpid)) already exited during startup; exiting cleanly")
+        exit(0)
+    }
 }
 
+// Never die on SIGPIPE if host closes stdout pipe during reload/teardown.
+Darwin.signal(SIGPIPE, SIG_IGN)
 installShutdownSources(watchParent: cli.watchParent, initialPpid: initialPpid)
 
 let observer = LockScreenDetachObserver(
