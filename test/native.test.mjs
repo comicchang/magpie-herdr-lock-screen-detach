@@ -1,9 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ensureNativeBinary, EXIT_CODE_LOCK_BUSY } from "../lib/supervisor.mjs";
+import { ensureNativeBinary, EXIT_CODE_LOCK_BUSY, LockDetachSupervisor } from "../lib/supervisor.mjs";
 
 const isMac = process.platform === "darwin";
 
@@ -52,36 +52,41 @@ describe("native macOS Foundation+IOKit watcher", () => {
     return;
   }
 
-  test("compiles without AppKit, passes --self-test, and supports --once --dry-run", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "mhld-native-"));
-    try {
-      const { binaryPath } = await ensureNativeBinary({
-        stateDir: dir,
-        logger: { error: () => {} },
-      });
+  let sharedDir = "";
+  let binaryPath = "";
 
-      // Verify zero AppKit linkage (pure Foundation + IOKit).
-      const otool = execFileSync("/usr/bin/otool", ["-L", binaryPath], { encoding: "utf8" });
-      expect(otool).toContain("IOKit.framework");
-      expect(otool).not.toContain("AppKit.framework");
+  // Compile once per suite with generous timeout for cold Xcode/Swift module cache on CI VMs.
+  beforeAll(async () => {
+    sharedDir = mkdtempSync(join(tmpdir(), "mhld-native-suite-"));
+    const built = await ensureNativeBinary({
+      stateDir: sharedDir,
+      logger: { error: () => {} },
+    });
+    binaryPath = built.binaryPath;
+  }, 60_000);
 
-      const selfTest = execFileSync(binaryPath, ["--self-test"], { encoding: "utf8" });
-      expect(selfTest).toContain("self-test OK");
-
-      const dryRun = execFileSync(binaryPath, ["--once", "--dry-run"], { encoding: "utf8" });
-      expect(dryRun).toContain("[manual]");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
+  afterAll(() => {
+    if (sharedDir) {
+      rmSync(sharedDir, { recursive: true, force: true });
     }
+  });
+
+  test("compiles without AppKit, passes --self-test, and supports --once --dry-run", () => {
+    // Verify zero AppKit linkage (pure Foundation + IOKit).
+    const otool = execFileSync("/usr/bin/otool", ["-L", binaryPath], { encoding: "utf8" });
+    expect(otool).toContain("IOKit.framework");
+    expect(otool).not.toContain("AppKit.framework");
+
+    const selfTest = execFileSync(binaryPath, ["--self-test"], { encoding: "utf8" });
+    expect(selfTest).toContain("self-test OK");
+
+    const dryRun = execFileSync(binaryPath, ["--once", "--dry-run"], { encoding: "utf8" });
+    expect(dryRun).toContain("[manual]");
   });
 
   test("enforces single-instance flock (exit 75) and hands over cleanly on stdin EOF", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mhld-flock-"));
     try {
-      const { binaryPath } = await ensureNativeBinary({
-        stateDir: dir,
-        logger: { error: () => {} },
-      });
       const lockFile = join(dir, "watcher.lock");
 
       // Start Watcher A holding the lock.
@@ -119,10 +124,6 @@ describe("native macOS Foundation+IOKit watcher", () => {
   test("exits automatically with zero orphan even when parent process is SIGKILLed", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mhld-sigkill-"));
     try {
-      const { binaryPath } = await ensureNativeBinary({
-        stateDir: dir,
-        logger: { error: () => {} },
-      });
       const lockFile = join(dir, "watcher.lock");
 
       // Spawn an intermediate Node process that spawns the watcher and prints its PID,
@@ -172,15 +173,10 @@ describe("native macOS Foundation+IOKit watcher", () => {
   });
 
   test("two overlapping LockDetachSupervisors hand over real native watcher cleanly on reload", async () => {
-    const { LockDetachSupervisor } = await import("../lib/supervisor.mjs");
     const dir = mkdtempSync(join(tmpdir(), "mhld-e2e-reload-"));
     let supA;
     let supB;
     try {
-      const { binaryPath } = await ensureNativeBinary({
-        stateDir: dir,
-        logger: { error: () => {} },
-      });
       supA = new LockDetachSupervisor({
         stateDir: dir,
         binaryPath,
