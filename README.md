@@ -1,8 +1,12 @@
-<h1 align="center">magpie-herdr-lock-detach</h1>
+<p align="center">
+  <img src="docs/assets/hero-banner.svg" alt="Herdr Lock Screen Detach — Headless macOS Magpie Plugin" width="100%" />
+</p>
+
+<h1 align="center">Herdr Lock Screen Detach (<code>magpie-herdr-lock-screen-detach</code>)</h1>
 
 <p align="center">
-  <strong>Cleanly detach local macOS GUI Herdr TUI clients on screen lock or sleep — zero LaunchAgents, zero polling, zero orphans.</strong><br />
-  锁屏 / 休眠自动优雅断开本机 GUI 终端中的 Herdr 客户端 · 纯 Foundation + IOKit 事件驱动 · Magpie 原生插件托管
+  <strong>Walk away and lock your Mac — your local Herdr TUI detaches cleanly while servers, agents, and remote sessions keep running.</strong><br />
+  离开工位锁屏或合盖休眠时，自动优雅断开本机 GUI 终端里的 Herdr 客户端；后台服务、运行中的 Agent 与手机/SSH 远端连接毫发无损。
 </p>
 
 <p align="center">
@@ -18,7 +22,7 @@
   <a href="#architecture--reload-safety">Architecture</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#options">Options</a> ·
-  <a href="#safety-invariants">Safety</a> ·
+  <a href="#security--safety-model">Security</a> ·
   <a href="#quickstart-3-minute-verification">Quickstart</a>
 </p>
 
@@ -26,33 +30,33 @@
 
 ## Why This Exists
 
-When you attach to a **Herdr** session from a second device (phone, laptop, SSH/Mosh) while your Mac's local GUI terminal still has an interactive `herdr` client attached, Herdr clamps viewport geometry to the smallest attached client — or leaves stale local clients attached when you lock your Mac and walk away.
+Leave a local `herdr` TUI attached in Ghostty / iTerm2 / Terminal.app, lock your Mac, and connect later from your phone or another laptop — Herdr either clamps viewport size to the forgotten local window or holds an extra client attached.
 
-**`magpie-herdr-lock-detach`** solves this cleanly without modifying Herdr's source code and without managing a separate macOS LaunchAgent:
+**Herdr Lock Screen Detach** fixes that exact workflow with **zero changes to Herdr** and **zero separate LaunchAgents**:
 
-- Runs as a **headless Magpie plugin** (no sidebar clutter, no open HTTP ports, no `auth` hook, zero network calls).
-- Supervises a tiny native Swift watcher built purely on **Foundation + IOKit** (no `AppKit`, no WindowServer connection, ~2–3 MB RSS, **0.0% idle CPU**).
-- On `com.apple.screenIsLocked` or `IOKit` `kIOMessageSystemWillSleep`, sends `SIGTERM` **only** to interactive local GUI `herdr` TUI clients. Herdr's client catches `SIGTERM`, sends `ClientMessage::Detach`, restores the terminal, and exits `0` — leaving `herdr server`, all running panes/agents, and any SSH/Mosh clients completely untouched.
-- On Linux and Windows, loads as a silent no-op so shared `plugins.json` configs stay cross-platform.
+- **Headless Magpie plugin**: no sidebar tab, no open HTTP ports, no `auth` hook, zero outbound network calls.
+- **Pure `Foundation` + `IOKit` native watcher**: no `AppKit` or WindowServer connection (~2–6 MB RSS, **0.0% idle CPU**).
+- **Surgical `SIGTERM` detach**: on macOS **Lock Screen** (`com.apple.screenIsLocked`) or **System Sleep** (`kIOMessageSystemWillSleep`), sends `SIGTERM` **only** to interactive local GUI `herdr` TUI clients. Herdr traps `SIGTERM`, sends `ClientMessage::Detach`, restores the terminal cleanly, and exits `0`. Next time you unlock, just run `herdr` to reattach.
+- **Cross-platform safe**: silently no-ops on Linux and Windows so a single shared `plugins.json` works across all machines.
 
 ---
 
 ## Architecture & Reload Safety
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="magpie-herdr-lock-detach architecture and reload-safe handover" width="100%" />
+  <img src="docs/assets/architecture.svg" alt="Herdr Lock Screen Detach architecture and reload-safe handover" width="100%" />
 </p>
 
-Magpie's Bun plugin host (`host.js`) can overlap old and new plugin hosts during hot-reload and may hard-kill (`SIGKILL`) a slow-exiting host after `stopWait` (2s). This plugin is explicitly engineered around every reload & shutdown race:
+Magpie's shared Bun plugin host (`host.js`) overlaps old and new hosts during hot-reload and may hard-kill (`SIGKILL`) a retiring host after 2 seconds. Every timing edge case is handled explicitly:
 
 | Race / Failure Mode | Protection Mechanism |
 |---|---|
-| **Non-blocking Magpie startup** | `server()` returns `{}` immediately (<1ms); first-time `swiftc` compilation runs asynchronously with a `mkdir` build lock. |
-| **Overlapping hot-reload hosts** | Single-instance `flock(LOCK_EX \| LOCK_NB)` on `watcher.lock`. A contender exits with code `75` (`EX_TEMPFAIL`); the supervisor treats `75` as a clean handover (retrying every `400ms`, not a crash). |
-| **Graceful reload latency** | Hooks `process.stdin` `end`/`close` (fired immediately when Magpie closes host stdin), stopping the old watcher within milliseconds before Magpie's 2s timeout even fires. |
-| **Hard `SIGKILL` of Magpie host** | Native watcher runs with `--watch-parent`: monitors **both** stdin pipe EOF (`DispatchSource.makeReadSource`) and parent exit via `kqueue` (`EVFILT_PROC NOTE_EXIT`). Kernel tears down pipe & fires `NOTE_EXIT` in <5ms — **zero orphan processes**. |
-| **Concurrent upgrades / builds** | Content-addressed binary filename (`herdr-lock-detach-<arch>-<sha12>`) + atomic temp-file `rename()` + stale binary pruning. |
-| **Sleep stall prevention** | Responds to `kIOMessageCanSystemSleep` immediately and calls `IOAllowPowerChange()` right after the ~20ms sweep on `kIOMessageSystemWillSleep`. |
+| **Non-blocking Magpie boot** | `server()` returns `{}` in <1ms; first-time `swiftc` compilation runs asynchronously under an exclusive `0700` `mkdir` build lock and aborts cleanly if Magpie reloads mid-build. |
+| **Overlapping hot-reload hosts** | Single-instance BSD `flock(LOCK_EX \| LOCK_NB)` on `watcher.lock`. Contenders exit with code `75` (`EX_TEMPFAIL`); the supervisor treats `75` as normal handover (retrying every `400ms`, zero crash backoff). |
+| **Fast graceful handover** | Hooks `process.stdin` `end`/`close` (fired the instant Magpie closes old host stdin), releasing `flock` within milliseconds — and **never** installs `SIGTERM`/`SIGINT` handlers on `host.js` so shared host termination signals are never swallowed. |
+| **Hard `SIGKILL` of Magpie host** | Native watcher runs with `--watch-parent`, combining **stdin pipe EOF** (`DispatchSource.makeReadSource`) and **`kqueue` `EVFILT_PROC NOTE_EXIT`**. Kernel tears down both in <5ms — **zero orphan processes**. |
+| **Concurrent upgrades** | Content-addressed binary name (`herdr-lock-screen-detach-<arch>-<sha12>`) + atomic temp `rename()` + 5-minute grace window before pruning older hashes. |
+| **Sleep stall prevention** | Responds to `kIOMessageCanSystemSleep` immediately and guarantees `IOAllowPowerChange()` via `defer` on `kIOMessageSystemWillSleep`. |
 
 ---
 
@@ -60,18 +64,16 @@ Magpie's Bun plugin host (`host.js`) can overlap old and new plugin hosts during
 
 ### Requirements
 
-- **macOS** with Apple Command Line Tools (`swiftc`, installed via `xcode-select --install`)
-- **Magpie** (plugin host with Node >= 20 / Bun)
-- **Herdr** (optional at install time; watcher simply logs zero matches when no client is attached)
+- **macOS** with Apple Command Line Tools (`swiftc`, via `xcode-select --install`)
+- **Magpie** (Node >= 20 / Bun plugin host)
+- **Herdr** (optional at install time; watcher logs zero matches when no local TUI is attached)
 
-### Add to Magpie (`plugins.json`)
-
-Install from a local path or GitHub repository spec:
+### Register in Magpie (`plugins.json`)
 
 ```json
 {
-  "name": "Herdr Lock Detach",
-  "spec": "/path/to/magpie-herdr-lock-detach",
+  "name": "Herdr Lock Screen Detach",
+  "spec": "/path/to/magpie-herdr-lock-screen-detach",
   "options": {
     "enabled": true,
     "dryRun": false,
@@ -81,37 +83,38 @@ Install from a local path or GitHub repository spec:
 }
 ```
 
-Or via Magpie CLI:
+Or install directly from GitHub via Magpie CLI:
 
 ```bash
-magpie plugin add github:<owner>/magpie-herdr-lock-detach
+magpie plugin add github:<owner>/magpie-herdr-lock-screen-detach
 ```
 
 ---
 
 ## Options
 
-All options are optional and passed via the plugin entry's `"options"` object in `plugins.json`:
-
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `enabled` | `boolean` | `true` | Set `false` to disable without uninstalling the plugin. |
-| `dryRun` | `boolean` | `false` | Log matched local GUI `herdr` clients on lock/sleep without sending `SIGTERM`. |
-| `watchSleep` | `boolean` | `true` | Watch `IOKit` `kIOMessageSystemWillSleep` in addition to `com.apple.screenIsLocked`. |
-| `debounceMs` | `number` | `1500` | Minimum milliseconds between sweeps (deduplicates simultaneous lock + sleep bursts). |
-| `stateDir` | `string` | `~/.cache/magpie-herdr-lock-detach` | Directory for the content-addressed native binary and `watcher.lock`. |
+| `enabled` | `boolean` | `true` | Disable watcher without removing the plugin entry. |
+| `dryRun` | `boolean` | `false` | Log matched local GUI `herdr` clients on Lock Screen / sleep without sending `SIGTERM`. |
+| `watchSleep` | `boolean` | `true` | Observe `IOKit` `kIOMessageSystemWillSleep` in addition to `com.apple.screenIsLocked`. |
+| `debounceMs` | `number` | `1500` | Deduplicate simultaneous Lock Screen + sleep events within this window. |
+| `stateDir` | `string` | `~/.cache/magpie-herdr-lock-screen-detach` | `0700` directory storing the content-addressed binary and `watcher.lock`. |
 | `handoverRetryMs` | `number` | `400` | Retry interval when taking over `watcher.lock` during Magpie hot-reload. |
 
 ---
 
-## Safety Invariants
+## Security & Safety Model
 
-The native classifier strictly enforces four safety invariants before sending `SIGTERM`:
+Before sending `SIGTERM` to any PID, the native watcher enforces five invariants:
 
-1. **Current UID only** — never inspects or signals other users' processes.
-2. **Exact executable basename `herdr`** — ignores `herdr-app` (GUI wrapper) or unrelated binaries.
-3. **Interactive TUI invocations only** — matches `herdr` (with global flags such as `--session`, `--socket`, `--config`, `--remote`, `--remote-keybindings`, `--machine`, `--host`, `--target`) and `herdr session attach ...`; strictly excludes `herdr server`, `remote-client-bridge`, `agent`, `pane`, `api`, `plugin`, `status`, `--version`, `--help`.
-4. **Local GUI TTY only** — requires an attached TTY (not `??`/`?`) and rejects any process descending from `sshd`, `sshd-session`, `sshd-keygen-wrapper`, or `mosh-server`.
+1. **Current UID only** — only queries processes owned by `getuid()`, then re-verifies `pbi_uid == getuid()` via `proc_pidinfo(PROC_PIDTBSDINFO)` microseconds before signaling.
+2. **Kernel executable path check (`proc_pidpath`)** — confirms the real vnode executable basename is exact `"herdr"` right before `kill()`, defeating `argv[0]` spoofing and PID-reuse TOCTOU races.
+3. **Interactive TUI invocations only** — matches `herdr` (including global flags such as `--session`, `--socket`, `--config`, `--remote`, `--remote-keybindings`, `--machine`, `--host`, `--target`) and `herdr session attach ...`; strictly excludes `herdr server`, `remote-client-bridge`, `agent`, `pane`, `api`, `plugin`, `status`, `--version`, `--help`, and `Herdr.app`.
+4. **Local GUI TTY only** — requires a live kernel controlling TTY (`e_tdev != -1 && e_tdev != 0`) and rejects any process descending from `sshd`, `sshd-session`, `sshd-keygen-wrapper`, or `mosh-server`.
+5. **Symlink-safe state** — state directory is created with `0700` permissions and `watcher.lock` is opened with `O_NOFOLLOW | O_CLOEXEC` (`0600`).
+
+> **Edge case note (`tmux` / `screen`)**: If you run a `herdr` TUI client inside a long-lived `tmux` server originally started from your local GUI session and later attach to that `tmux` over SSH, `herdr`'s process ancestor is `tmux` (not `sshd`), so it will be treated as a local client on Lock Screen. Direct SSH/Mosh sessions into the Mac are always preserved.
 
 ---
 
@@ -119,7 +122,8 @@ The native classifier strictly enforces four safety invariants before sending `S
 
 ```bash
 # 1. Run full verification suite (lint, supervisor unit tests, sanitization guardrails,
-#    macOS native compile + zero-AppKit check + flock handover + SIGKILL orphan test, docs check)
+#    macOS native compile + zero-AppKit check + O_NOFOLLOW symlink guard + flock handover
+#    + SIGKILL orphan test + overlapping reload test + docs/SVG validation)
 make check
 
 # 2. Preview which local GUI Herdr clients would be detached right now (read-only)
@@ -134,19 +138,20 @@ node lib/cli.mjs status
 ## Repository Layout
 
 ```text
-magpie-herdr-lock-detach/
-├── index.mjs                    # Headless Magpie plugin entry (`id`, non-blocking `server`)
+magpie-herdr-lock-screen-detach/
+├── index.mjs                           # Headless Magpie plugin entry (`id`, non-blocking `server`)
 ├── lib/
-│   ├── supervisor.mjs           # Content-addressed builder, lock-busy handover, backoff & lifecycle
-│   └── cli.mjs                  # Standalone diagnostic CLI (status, build, dry-run, run-once, self-test)
+│   ├── supervisor.mjs                  # Content-addressed builder, handover, backoff & lifecycle
+│   └── cli.mjs                         # Standalone CLI (status, build, dry-run, run-once, self-test)
 ├── native/
-│   └── herdr_lock_detach.swift  # Pure Foundation + IOKit watcher (zero AppKit)
+│   └── herdr_lock_screen_detach.swift  # Pure Foundation + IOKit watcher (zero AppKit)
 ├── docs/assets/
-│   └── architecture.svg         # Architecture & reload-safety diagram
+│   ├── hero-banner.svg                 # Dark-mode hero banner
+│   └── architecture.svg                # Architecture & reload-safety diagram
 └── test/
-    ├── supervisor.test.mjs      # Cross-platform reload, backoff, atomic build & non-darwin tests
-    ├── native.test.mjs          # macOS compile, zero-AppKit, flock handover & SIGKILL orphan tests
-    └── sanitization.test.mjs    # Open-source sanitization & binary allowlist guardrails
+    ├── supervisor.test.mjs             # Cross-platform reload, abort, signal-safety & non-darwin tests
+    ├── native.test.mjs                 # macOS compile, zero-AppKit, O_NOFOLLOW, flock & SIGKILL tests
+    └── sanitization.test.mjs           # Open-source sanitization & binary allowlist guardrails
 ```
 
 ---

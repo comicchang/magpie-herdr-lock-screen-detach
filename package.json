@@ -1,12 +1,12 @@
 {
-  "name": "magpie-herdr-lock-detach",
-  "version": "1.0.0",
-  "description": "Zero-dependency headless macOS Magpie plugin that cleanly detaches local GUI Herdr TUI clients on screen lock or sleep without touching herdr server or SSH sessions.",
+  "name": "magpie-herdr-lock-screen-detach",
+  "version": "1.1.0",
+  "description": "Zero-dependency headless macOS Magpie plugin that cleanly detaches local GUI Herdr TUI clients on Lock Screen or sleep without touching herdr server or SSH/Mosh sessions.",
   "license": "MIT",
   "type": "module",
   "main": "./index.mjs",
   "bin": {
-    "magpie-herdr-lock-detach": "./lib/cli.mjs"
+    "magpie-herdr-lock-screen-detach": "./lib/cli.mjs"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -40,7 +40,7 @@
     "tmux"
   ],
   "magpie": {
-    "name": "Herdr Lock Detach",
+    "name": "Herdr Lock Screen Detach",
     "permissions": [],
     "options": {
       "enabled": true,

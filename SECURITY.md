@@ -2,10 +2,11 @@
 
 ## Scope & Security Properties
 
-- **Zero network access**: `magpie-herdr-lock-detach` makes no outbound network requests and opens no local listening sockets.
+- **Zero network access**: `magpie-herdr-lock-screen-detach` makes no outbound network requests and opens no local listening sockets.
 - **No credential hooks**: The plugin declares no `auth` hook and requests zero Magpie permissions (`"permissions": []`).
-- **Same-UID process isolation**: The native watcher queries only processes owned by the current user (`ps -u <uid>`) and sends `SIGTERM` exclusively to matched local GUI `herdr` TUI processes.
-- **Restricted lock file mode**: `watcher.lock` is created with `0600` permissions.
+- **Kernel-verified same-UID isolation**: The native watcher queries only processes owned by `getuid()` and re-verifies real vnode executable path (`proc_pidpath`), UID, and controlling TTY (`proc_pidinfo(PROC_PIDTBSDINFO)`) microseconds before calling `kill(pid, SIGTERM)`, preventing `argv[0]` spoofing and PID-reuse TOCTOU races.
+- **Symlink-safe lock & state directory**: State directories are created with `0700` permissions and `watcher.lock` is opened with `O_NOFOLLOW | O_CLOEXEC` (`0600`).
+- **Shared host signal integrity**: The plugin never traps `SIGTERM`/`SIGINT` on Magpie's shared `host.js` process.
 
 ## Reporting a Vulnerability
 

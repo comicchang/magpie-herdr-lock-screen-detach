@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -10,7 +10,7 @@ import {
   computeSourceHash,
   ensureNativeBinary,
   EXIT_CODE_LOCK_BUSY,
-  LockDetachSupervisor,
+  LockScreenDetachSupervisor,
   resolvePaths,
 } from "../lib/supervisor.mjs";
 
@@ -57,12 +57,12 @@ describe("buildWatcherArgs & resolvePaths", () => {
   });
 
   test("uses content-addressed binary path derived from Swift source hash", () => {
-    const dir = mkdtempSync(join(tmpdir(), "mhld-paths-"));
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-paths-"));
     try {
       const hash = computeSourceHash();
       expect(hash).toMatch(/^[0-9a-f]{12}$/);
       const paths = resolvePaths({ stateDir: dir, arch: "arm64" });
-      expect(paths.binaryPath).toBe(join(dir, `herdr-lock-detach-arm64-${hash}`));
+      expect(paths.binaryPath).toBe(join(dir, `herdr-lock-screen-detach-arm64-${hash}`));
       expect(paths.lockFile).toBe(join(dir, "watcher.lock"));
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -70,15 +70,21 @@ describe("buildWatcherArgs & resolvePaths", () => {
   });
 });
 
-describe("ensureNativeBinary (atomic build & pruning)", () => {
-  test("skips compilation when cached binary exists and prunes older hashes on rebuild", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "mhld-build-"));
+describe("ensureNativeBinary (atomic build, grace pruning & abort)", () => {
+  test("skips compilation when cached binary exists and prunes only stale older hashes", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-build-"));
     try {
       const src = join(dir, "watcher.swift");
       writeFileSync(src, "// synthetic source\n", "utf8");
-      const oldBin = join(dir, "herdr-lock-detach-arm64-000000000000");
-      writeFileSync(oldBin, "old", "utf8");
-      const bin = join(dir, "herdr-lock-detach-arm64-111111111111");
+      const staleBin = join(dir, "herdr-lock-screen-detach-arm64-000000000000");
+      const freshSibling = join(dir, "herdr-lock-screen-detach-arm64-222222222222");
+      writeFileSync(staleBin, "stale", "utf8");
+      writeFileSync(freshSibling, "fresh", "utf8");
+      // Backdate staleBin by 10 minutes so it exceeds the 5-minute grace window.
+      const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000);
+      utimesSync(staleBin, tenMinAgo, tenMinAgo);
+
+      const bin = join(dir, "herdr-lock-screen-detach-arm64-111111111111");
 
       let compileCalls = 0;
       const fakeCompile = async (_bin, args) => {
@@ -97,7 +103,9 @@ describe("ensureNativeBinary (atomic build & pruning)", () => {
       expect(first.built).toBe(true);
       expect(compileCalls).toBe(1);
       expect(existsSync(bin)).toBe(true);
-      expect(existsSync(oldBin)).toBe(false);
+      expect(existsSync(staleBin)).toBe(false);
+      // Fresh sibling within grace window stays intact for retiring hosts.
+      expect(existsSync(freshSibling)).toBe(true);
 
       const second = await ensureNativeBinary({
         sourcePath: src,
@@ -114,11 +122,11 @@ describe("ensureNativeBinary (atomic build & pruning)", () => {
   });
 
   test("removes temporary binary and build lock on compile error", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "mhld-build-err-"));
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-build-err-"));
     try {
       const src = join(dir, "watcher.swift");
       writeFileSync(src, "// broken\n", "utf8");
-      const bin = join(dir, "herdr-lock-detach-arm64-bad");
+      const bin = join(dir, "herdr-lock-screen-detach-arm64-bad");
 
       await expect(
         ensureNativeBinary({
@@ -139,12 +147,48 @@ describe("ensureNativeBinary (atomic build & pruning)", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test("stop() aborts an in-flight build cleanly via AbortSignal", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-abort-"));
+    try {
+      let aborted = false;
+      const sup = new LockScreenDetachSupervisor({
+        platform: "darwin",
+        stateDir: dir,
+        binaryPath: join(dir, "missing-bin"),
+        quiet: true,
+        ensureBinaryFn: ({ signal }) =>
+          new Promise((_resolve, reject) => {
+            signal?.addEventListener(
+              "abort",
+              () => {
+                aborted = true;
+                reject(new Error("aborted"));
+              },
+              { once: true }
+            );
+          }),
+      });
+
+      const bootPromise = sup.start();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(sup.getState().state).toBe("building");
+
+      sup.stop();
+      const res = await bootPromise;
+      expect(aborted).toBe(true);
+      expect(res.state).toBe("stopped");
+      expect(sup.getState().state).toBe("stopped");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
-describe("LockDetachSupervisor reload handover, backoff & cross-platform safety", () => {
+describe("LockScreenDetachSupervisor reload handover, backoff & host signal safety", () => {
   test("cleanly no-ops on non-macOS platforms without building or spawning", async () => {
     let spawned = false;
-    const sup = new LockDetachSupervisor({
+    const sup = new LockScreenDetachSupervisor({
       platform: "linux",
       quiet: true,
       spawnFn: () => {
@@ -160,7 +204,7 @@ describe("LockDetachSupervisor reload handover, backoff & cross-platform safety"
 
   test("cleanly no-ops when options.enabled is false", async () => {
     let spawned = false;
-    const sup = new LockDetachSupervisor({
+    const sup = new LockScreenDetachSupervisor({
       platform: "darwin",
       enabled: false,
       quiet: true,
@@ -175,12 +219,12 @@ describe("LockDetachSupervisor reload handover, backoff & cross-platform safety"
   });
 
   test("handles hot-reload lock busy (exit 75) as seamless handover without crash backoff", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "mhld-handover-"));
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-handover-"));
     try {
       const bin = join(dir, "fake-bin");
       writeFileSync(bin, "bin", "utf8");
       const children = [];
-      const sup = new LockDetachSupervisor({
+      const sup = new LockScreenDetachSupervisor({
         platform: "darwin",
         stateDir: dir,
         binaryPath: bin,
@@ -197,13 +241,11 @@ describe("LockDetachSupervisor reload handover, backoff & cross-platform safety"
       expect(children.length).toBe(1);
       expect(sup.getState().state).toBe("running");
 
-      // Simulate previous host still holding flock -> watcher exits 75.
       children[0].emit("exit", EXIT_CODE_LOCK_BUSY, null);
       expect(sup.getState().state).toBe("waiting-handover");
       expect(sup.getState().handoverRetries).toBe(1);
       expect(sup.getState().crashAttempts).toBe(0);
 
-      // Wait for fast handover retry to spawn second attempt and take over.
       await new Promise((r) => setTimeout(r, 60));
       expect(children.length).toBe(2);
       expect(sup.getState().state).toBe("running");
@@ -218,12 +260,12 @@ describe("LockDetachSupervisor reload handover, backoff & cross-platform safety"
   });
 
   test("applies bounded exponential backoff on unexpected crash and cancels cleanly on stop()", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "mhld-backoff-"));
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-backoff-"));
     try {
       const bin = join(dir, "fake-bin");
       writeFileSync(bin, "bin", "utf8");
       const children = [];
-      const sup = new LockDetachSupervisor({
+      const sup = new LockScreenDetachSupervisor({
         platform: "darwin",
         stateDir: dir,
         binaryPath: bin,
@@ -245,7 +287,6 @@ describe("LockDetachSupervisor reload handover, backoff & cross-platform safety"
       await new Promise((r) => setTimeout(r, 60));
       expect(children.length).toBe(2);
 
-      // Stop before another exit; emitting exit after stop must NOT reschedule.
       sup.stop();
       children[1].emit("exit", 1, null);
       await new Promise((r) => setTimeout(r, 60));
@@ -256,22 +297,25 @@ describe("LockDetachSupervisor reload handover, backoff & cross-platform safety"
     }
   });
 
-  test("programmatic start() and default Magpie plugin export have zero auth hooks", async () => {
+  test("never registers SIGTERM or SIGINT traps on shared Magpie host process", async () => {
     resetSingletonForTests();
-    expect(plugin.id).toBe("herdr-lock-detach");
+    expect(plugin.id).toBe("herdr-lock-screen-detach");
     expect(typeof plugin.server).toBe("function");
     expect(plugin.auth).toBeUndefined();
 
-    const dir = mkdtempSync(join(tmpdir(), "mhld-entry-"));
+    const beforeTerm = process.listenerCount("SIGTERM");
+    const beforeInt = process.listenerCount("SIGINT");
+
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-entry-"));
     try {
       const handle = start({
         platform: "linux",
         stateDir: dir,
-        bindProcessSignals: false,
         quiet: true,
       });
-      const res = await handle.ready;
-      expect(res.state).toBe("skipped");
+      await handle.ready;
+      expect(process.listenerCount("SIGTERM")).toBe(beforeTerm);
+      expect(process.listenerCount("SIGINT")).toBe(beforeInt);
       handle.stop();
     } finally {
       rmSync(dir, { recursive: true, force: true });

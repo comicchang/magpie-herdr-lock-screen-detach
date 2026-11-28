@@ -98,17 +98,18 @@ describe("open-source sanitization & binary allowlist guardrails", () => {
     expect(disallowed).toEqual([]);
   });
 
-  test("package.json declares zero dependencies and index.mjs exposes no auth hook", async () => {
+  test("package.json declares zero dependencies and index.mjs exposes no auth hook or signal trap", async () => {
     const pkg = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
     expect(pkg.license).toBe("MIT");
     expect(Object.keys(pkg.dependencies || {})).toEqual([]);
     expect(Object.keys(pkg.devDependencies || {})).toEqual([]);
-    expect(pkg.magpie?.name).toBe("Herdr Lock Detach");
+    expect(pkg.magpie?.name).toBe("Herdr Lock Screen Detach");
 
     const indexSrc = readFileSync(join(REPO_ROOT, "index.mjs"), "utf8");
     expect(/\bauth\s*:/.test(indexSrc)).toBe(false);
+    expect(/process\.(on|once)\(\s*["']SIG(TERM|INT)["']/.test(indexSrc)).toBe(false);
     const { default: plugin } = await import("../index.mjs");
-    expect(plugin.id).toBe("herdr-lock-detach");
+    expect(plugin.id).toBe("herdr-lock-screen-detach");
     expect(plugin.auth).toBeUndefined();
   });
 });

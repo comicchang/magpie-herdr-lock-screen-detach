@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an enhancement or option for magpie-herdr-lock-detach
+description: Suggest an enhancement or option for magpie-herdr-lock-screen-detach
 labels: ["enhancement"]
 body:
   - type: textarea

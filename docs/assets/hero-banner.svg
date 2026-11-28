@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="Herdr Lock Screen Detach — Headless macOS Magpie Plugin">
+  <defs>
+    <linearGradient id="heroBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070b14"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#0b1325"/>
+    </linearGradient>
+    <radialGradient id="glowLeft" cx="18%" cy="30%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="84%" cy="68%" r="46%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="65%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#6ee7b7"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="360" rx="20" fill="url(#heroBg)"/>
+  <rect width="1280" height="360" rx="20" fill="url(#glowLeft)"/>
+  <rect width="1280" height="360" rx="20" fill="url(#glowRight)"/>
+  <rect x="1.5" y="1.5" width="1277" height="357" rx="18.5" fill="none" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- Subtle grid accent -->
+  <g stroke="#1e293b" stroke-opacity="0.4" stroke-width="1">
+    <line x1="0" y1="90" x2="1280" y2="90"/>
+    <line x1="0" y1="180" x2="1280" y2="180"/>
+    <line x1="0" y1="270" x2="1280" y2="270"/>
+  </g>
+
+  <!-- Left badge & Title -->
+  <rect x="64" y="54" width="290" height="30" rx="15" fill="#0f2942" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <circle cx="82" cy="69" r="4.5" fill="#34d399"/>
+  <text x="96" y="74" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">MAGPIE PLUGIN · MACOS NATIVE</text>
+
+  <text x="64" y="148" fill="url(#titleGrad)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="48" font-weight="800" letter-spacing="-0.5">Herdr Lock Screen Detach</text>
+
+  <text x="64" y="192" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="19" font-weight="500">Cleanly detach local macOS GUI Herdr clients on Lock Screen or sleep.</text>
+  <text x="64" y="222" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16">锁屏 / 休眠自动优雅断开本机 Herdr 客户端 · 服务端与远端会话零影响 · 无 LaunchAgent</text>
+
+  <!-- Bottom feature pills -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">
+    <rect x="64" y="266" width="166" height="34" rx="8" fill="#131c31" stroke="#334155"/>
+    <text x="82" y="287" fill="#34d399">0.0% Idle CPU</text>
+
+    <rect x="244" y="266" width="192" height="34" rx="8" fill="#131c31" stroke="#334155"/>
+    <text x="262" y="287" fill="#38bdf8">Foundation + IOKit</text>
+
+    <rect x="450" y="266" width="176" height="34" rx="8" fill="#131c31" stroke="#334155"/>
+    <text x="468" y="287" fill="#fbbf24">SIGKILL-Safe</text>
+
+    <rect x="640" y="266" width="184" height="34" rx="8" fill="#131c31" stroke="#334155"/>
+    <text x="658" y="287" fill="#c084fc">Zero Dependencies</text>
+  </g>
+
+  <!-- Right stylized status card -->
+  <rect x="888" y="64" width="328" height="232" rx="14" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
+  <rect x="888" y="64" width="328" height="36" rx="14" fill="#1e293b"/>
+  <circle cx="910" cy="82" r="5" fill="#f87171"/>
+  <circle cx="928" cy="82" r="5" fill="#fbbf24"/>
+  <circle cx="946" cy="82" r="5" fill="#34d399"/>
+  <text x="968" y="86" fill="#94a3b8" font-family="ui-monospace, Menlo, monospace" font-size="11">lock-screen-watcher</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">
+    <text x="908" y="128" fill="#64748b">$ event: com.apple.screenIsLocked</text>
+    <text x="908" y="156" fill="#38bdf8">verify: proc_pidpath == "herdr"</text>
+    <text x="908" y="182" fill="#fbbf24">detach: local GUI TTY (SIGTERM)</text>
+    <text x="908" y="212" fill="#34d399">kept:   herdr server + agents</text>
+    <text x="908" y="238" fill="#34d399">kept:   SSH / Mosh remote clients</text>
+    <line x1="908" y1="256" x2="1196" y2="256" stroke="#1e293b"/>
+    <text x="908" y="278" fill="#94a3b8">unlock → run `herdr` to reattach</text>
+  </g>
+</svg>

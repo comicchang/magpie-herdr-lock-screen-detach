@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ensureNativeBinary, EXIT_CODE_LOCK_BUSY, LockDetachSupervisor } from "../lib/supervisor.mjs";
+import { ensureNativeBinary, EXIT_CODE_LOCK_BUSY, LockScreenDetachSupervisor } from "../lib/supervisor.mjs";
 
 const isMac = process.platform === "darwin";
 
@@ -46,7 +46,7 @@ function waitForStdoutLine(child, pattern, timeoutMs = 4000) {
   });
 }
 
-describe("native macOS Foundation+IOKit watcher", () => {
+describe("native macOS Foundation+IOKit Lock Screen watcher", () => {
   if (!isMac) {
     test.skip("macOS-only native Swift tests skipped on non-darwin runner", () => {});
     return;
@@ -57,7 +57,7 @@ describe("native macOS Foundation+IOKit watcher", () => {
 
   // Compile once per suite with generous timeout for cold Xcode/Swift module cache on CI VMs.
   beforeAll(async () => {
-    sharedDir = mkdtempSync(join(tmpdir(), "mhld-native-suite-"));
+    sharedDir = mkdtempSync(join(tmpdir(), "mhsd-native-suite-"));
     const built = await ensureNativeBinary({
       stateDir: sharedDir,
       logger: { error: () => {} },
@@ -71,8 +71,7 @@ describe("native macOS Foundation+IOKit watcher", () => {
     }
   });
 
-  test("compiles without AppKit, passes --self-test, and supports --once --dry-run", () => {
-    // Verify zero AppKit linkage (pure Foundation + IOKit).
+  test("compiles without AppKit, passes --self-test (including proc_pidpath), and supports --once --dry-run", () => {
     const otool = execFileSync("/usr/bin/otool", ["-L", binaryPath], { encoding: "utf8" });
     expect(otool).toContain("IOKit.framework");
     expect(otool).not.toContain("AppKit.framework");
@@ -84,31 +83,44 @@ describe("native macOS Foundation+IOKit watcher", () => {
     expect(dryRun).toContain("[manual]");
   });
 
+  test("rejects symlink lock files via O_NOFOLLOW", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-symlink-"));
+    try {
+      const target = join(dir, "victim.txt");
+      const linkLock = join(dir, "watcher.lock");
+      writeFileSync(target, "untouched", "utf8");
+      symlinkSync(target, linkLock);
+
+      const child = spawn(binaryPath, ["--daemon", "--lock-file", linkLock], {
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      const res = await waitForExit(child, 3000);
+      expect(res.code).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("enforces single-instance flock (exit 75) and hands over cleanly on stdin EOF", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "mhld-flock-"));
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-flock-"));
     try {
       const lockFile = join(dir, "watcher.lock");
 
-      // Start Watcher A holding the lock.
       const watcherA = spawn(binaryPath, ["--daemon", "--watch-parent", "--lock-file", lockFile], {
         stdio: ["pipe", "pipe", "pipe"],
       });
       await waitForStdoutLine(watcherA, /started \(/);
 
-      // Start Watcher B against the same lock -> must exit immediately with code 75.
       const watcherB = spawn(binaryPath, ["--daemon", "--watch-parent", "--lock-file", lockFile], {
         stdio: ["pipe", "pipe", "pipe"],
       });
       const resB = await waitForExit(watcherB, 3000);
       expect(resB.code).toBe(EXIT_CODE_LOCK_BUSY);
 
-      // Close Watcher A's stdin pipe (simulates parent dying or Magpie closing host stdin) ->
-      // Watcher A must exit cleanly with code 0 and release flock.
       watcherA.stdin.end();
       const resA = await waitForExit(watcherA, 3000);
       expect(resA.code).toBe(0);
 
-      // Watcher C can now acquire the lock immediately.
       const watcherC = spawn(binaryPath, ["--daemon", "--watch-parent", "--lock-file", lockFile], {
         stdio: ["pipe", "pipe", "pipe"],
       });
@@ -122,12 +134,10 @@ describe("native macOS Foundation+IOKit watcher", () => {
   });
 
   test("exits automatically with zero orphan even when parent process is SIGKILLed", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "mhld-sigkill-"));
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-sigkill-"));
     try {
       const lockFile = join(dir, "watcher.lock");
 
-      // Spawn an intermediate Node process that spawns the watcher and prints its PID,
-      // then SIGKILL the intermediate parent so no JS exit hook can ever run.
       const helperScript = `
         const { spawn } = require("node:child_process");
         const child = spawn(${JSON.stringify(binaryPath)}, ["--daemon", "--watch-parent", "--lock-file", ${JSON.stringify(lockFile)}], {
@@ -147,11 +157,9 @@ describe("native macOS Foundation+IOKit watcher", () => {
       const watcherPid = Number(out.match(/WATCHER_PID=(\d+)/)[1]);
       expect(Number.isInteger(watcherPid) && watcherPid > 1).toBe(true);
 
-      // Hard-kill the parent (SIGKILL) — mirrors Magpie host.go:780 killing host.js after 2s.
       parent.kill("SIGKILL");
       await waitForExit(parent, 3000);
 
-      // Poll briefly to verify the Swift watcher dies on its own via kernel pipe EOF + kqueue NOTE_EXIT.
       const deadline = Date.now() + 2500;
       let alive = true;
       while (Date.now() < deadline) {
@@ -172,18 +180,18 @@ describe("native macOS Foundation+IOKit watcher", () => {
     }
   });
 
-  test("two overlapping LockDetachSupervisors hand over real native watcher cleanly on reload", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "mhld-e2e-reload-"));
+  test("two overlapping LockScreenDetachSupervisors hand over real native watcher cleanly on reload", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mhsd-e2e-reload-"));
     let supA;
     let supB;
     try {
-      supA = new LockDetachSupervisor({
+      supA = new LockScreenDetachSupervisor({
         stateDir: dir,
         binaryPath,
         handoverRetryMs: 60,
         quiet: true,
       });
-      supB = new LockDetachSupervisor({
+      supB = new LockScreenDetachSupervisor({
         stateDir: dir,
         binaryPath,
         handoverRetryMs: 60,
@@ -191,11 +199,9 @@ describe("native macOS Foundation+IOKit watcher", () => {
       });
 
       await supA.start();
-      // Give Watcher A a moment to acquire flock.
       await new Promise((r) => setTimeout(r, 150));
       expect(supA.getState().state).toBe("running");
 
-      // Start overlapping Supervisor B (simulates Magpie hot-reload starting new host before old exits).
       await supB.start();
       const waitContend = Date.now() + 2000;
       while (Date.now() < waitContend && supB.getState().handoverRetries < 1) {
@@ -204,7 +210,6 @@ describe("native macOS Foundation+IOKit watcher", () => {
       expect(supB.getState().handoverRetries).toBeGreaterThanOrEqual(1);
       expect(supB.getState().crashAttempts).toBe(0);
 
-      // Old Host A stops -> New Host B must take over flock and stabilize in `running`.
       supA.stop();
       const waitTakeover = Date.now() + 2500;
       while (Date.now() < waitTakeover) {

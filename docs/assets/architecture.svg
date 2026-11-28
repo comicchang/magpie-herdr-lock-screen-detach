@@ -1,90 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" role="img" aria-label="magpie-herdr-lock-detach architecture and reload-safe handover">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="magpie-herdr-lock-screen-detach architecture and reload-safe handover">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#0b1020"/>
       <stop offset="100%" stop-color="#111827"/>
     </linearGradient>
-    <linearGradient id="accentBlue" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#818cf8"/>
-    </linearGradient>
-    <linearGradient id="accentGreen" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#34d399"/>
-      <stop offset="100%" stop-color="#10b981"/>
-    </linearGradient>
     <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
-    </marker>
-    <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
     </marker>
     <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
     </marker>
   </defs>
 
-  <rect width="960" height="430" rx="16" fill="url(#bg)"/>
-  <rect x="1" y="1" width="958" height="428" rx="15" fill="none" stroke="#1f2937" stroke-width="1.5"/>
+  <rect width="960" height="440" rx="16" fill="url(#bg)"/>
+  <rect x="1" y="1" width="958" height="438" rx="15" fill="none" stroke="#1f2937" stroke-width="1.5"/>
 
-  <text x="36" y="42" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="700">magpie-herdr-lock-detach — Architecture &amp; Reload-Safe Lifecycle</text>
-  <text x="36" y="65" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13">Pure Foundation + IOKit macOS watcher supervised by Magpie plugin host · 0.0% idle CPU · SIGKILL-proof handover</text>
+  <text x="36" y="42" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="700">Herdr Lock Screen Detach — Architecture &amp; Reload-Safe Lifecycle</text>
+  <text x="36" y="65" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13">Pure Foundation + IOKit macOS watcher · Kernel proc_pidpath verification · SIGKILL-proof Magpie handover</text>
 
   <!-- Box 1: Magpie Host -->
-  <rect x="36" y="96" width="240" height="170" rx="12" fill="#131c31" stroke="#38bdf8" stroke-width="1.5"/>
+  <rect x="36" y="96" width="240" height="176" rx="12" fill="#131c31" stroke="#38bdf8" stroke-width="1.5"/>
   <rect x="36" y="96" width="240" height="32" rx="12" fill="#1e293b"/>
   <text x="52" y="117" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">1. MAGPIE PLUGIN HOST</text>
   <text x="52" y="148" fill="#e2e8f0" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">index.mjs + supervisor.mjs</text>
-  <text x="52" y="170" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• Non-blocking server() init</text>
-  <text x="52" y="190" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• Content-addressed swiftc cache</text>
-  <text x="52" y="210" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• Hooks stdin EOF (host reload)</text>
-  <text x="52" y="230" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• Exit 75 → 400ms handover retry</text>
-  <text x="52" y="250" fill="#64748b" font-family="-apple-system, sans-serif" font-size="11">Linux / Windows: instant no-op</text>
+  <text x="52" y="170" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• Non-blocking server() (&lt;1ms)</text>
+  <text x="52" y="190" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• 0700 cache + abortable build</text>
+  <text x="52" y="210" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• Stdin EOF stop (never traps SIG)</text>
+  <text x="52" y="230" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• Exit 75 → 400ms handover</text>
+  <text x="52" y="254" fill="#64748b" font-family="-apple-system, sans-serif" font-size="11">Linux / Windows: instant no-op</text>
 
   <!-- Box 2: Native Swift Watcher -->
-  <rect x="348" y="96" width="264" height="170" rx="12" fill="#131c31" stroke="#34d399" stroke-width="1.5"/>
+  <rect x="348" y="96" width="264" height="176" rx="12" fill="#131c31" stroke="#34d399" stroke-width="1.5"/>
   <rect x="348" y="96" width="264" height="32" rx="12" fill="#1e293b"/>
   <text x="364" y="117" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">2. NATIVE SWIFT WATCHER</text>
   <text x="364" y="148" fill="#e2e8f0" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">Foundation + IOKit (Zero AppKit)</text>
-  <text x="364" y="170" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• com.apple.screenIsLocked</text>
-  <text x="364" y="190" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• IORegisterForSystemPower</text>
-  <text x="364" y="210" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• flock(LOCK_EX|NB) single owner</text>
+  <text x="364" y="170" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• Lock Screen + IOKit willSleep</text>
+  <text x="364" y="190" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• proc_pidpath + UID kernel check</text>
+  <text x="364" y="210" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• O_NOFOLLOW + BSD flock(NB)</text>
   <text x="364" y="230" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="12">• Pipe EOF + kqueue NOTE_EXIT</text>
-  <text x="364" y="250" fill="#64748b" font-family="-apple-system, sans-serif" font-size="11">~2–3 MB RSS · 0.0% idle CPU</text>
+  <text x="364" y="254" fill="#64748b" font-family="-apple-system, sans-serif" font-size="11">0.0% idle CPU · defer IOAllowPower</text>
 
-  <!-- Box 3: Local Herdr TUI vs Server -->
-  <rect x="684" y="96" width="240" height="78" rx="12" fill="#131c31" stroke="#f59e0b" stroke-width="1.5"/>
+  <!-- Box 3: Detached vs Untouched -->
+  <rect x="684" y="96" width="240" height="80" rx="12" fill="#131c31" stroke="#f59e0b" stroke-width="1.5"/>
   <text x="700" y="120" fill="#fbbf24" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">DETACHED (SIGTERM)</text>
-  <text x="700" y="142" fill="#e2e8f0" font-family="-apple-system, sans-serif" font-size="12">Local GUI TTY `herdr` TUI</text>
-  <text x="700" y="160" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">Clean Detach + Terminal restore</text>
+  <text x="700" y="143" fill="#e2e8f0" font-family="-apple-system, sans-serif" font-size="12">Local GUI TTY `herdr` TUI</text>
+  <text x="700" y="162" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">Clean Detach + Terminal restore</text>
 
-  <rect x="684" y="188" width="240" height="78" rx="12" fill="#0f1f1a" stroke="#10b981" stroke-width="1.5"/>
-  <text x="700" y="212" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">UNTOUCHED (PROTECTED)</text>
-  <text x="700" y="234" fill="#e2e8f0" font-family="-apple-system, sans-serif" font-size="12">herdr server · running agents</text>
-  <text x="700" y="252" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">SSH / Mosh clients · bridge · CLI</text>
+  <rect x="684" y="192" width="240" height="80" rx="12" fill="#0f1f1a" stroke="#10b981" stroke-width="1.5"/>
+  <text x="700" y="216" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">UNTOUCHED (PROTECTED)</text>
+  <text x="700" y="239" fill="#e2e8f0" font-family="-apple-system, sans-serif" font-size="12">herdr server · running agents</text>
+  <text x="700" y="258" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">SSH / Mosh clients · bridge · CLI</text>
 
-  <!-- Arrows between boxes -->
-  <line x1="276" y1="168" x2="342" y2="168" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
-  <text x="285" y="159" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="10">spawn</text>
+  <!-- Arrows -->
+  <line x1="276" y1="170" x2="342" y2="170" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <text x="285" y="161" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="10">spawn</text>
 
-  <line x1="348" y1="210" x2="282" y2="210" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowBlue)"/>
-  <text x="283" y="226" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">exit 75</text>
+  <line x1="348" y1="214" x2="282" y2="214" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowBlue)"/>
+  <text x="283" y="230" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">exit 75</text>
 
-  <line x1="612" y1="135" x2="678" y2="135" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrowAmber)"/>
-  <text x="619" y="126" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="10">SIGTERM</text>
+  <line x1="612" y1="136" x2="678" y2="136" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <text x="619" y="127" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="10">SIGTERM</text>
 
-  <line x1="612" y1="227" x2="678" y2="227" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4 3"/>
-  <text x="625" y="218" fill="#6ee7b7" font-family="ui-monospace, monospace" font-size="10">skip</text>
+  <line x1="612" y1="232" x2="678" y2="232" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="625" y="223" fill="#6ee7b7" font-family="ui-monospace, monospace" font-size="10">skip</text>
 
-  <!-- Bottom panel: Reload & SIGKILL timeline -->
-  <rect x="36" y="294" width="888" height="106" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1"/>
-  <text x="56" y="320" fill="#f8fafc" font-family="-apple-system, sans-serif" font-size="13" font-weight="700">Hot-Reload &amp; SIGKILL Timing Guarantees</text>
+  <!-- Bottom panel -->
+  <rect x="36" y="302" width="888" height="108" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <text x="56" y="328" fill="#f8fafc" font-family="-apple-system, sans-serif" font-size="13" font-weight="700">Hot-Reload, Security &amp; SIGKILL Guarantees</text>
 
-  <text x="56" y="346" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="11" font-weight="700">1. Graceful Reload:</text>
-  <text x="192" y="346" fill="#cbd5e1" font-family="-apple-system, sans-serif" font-size="12">Magpie closes old host stdin → JS plugin stops Watcher A immediately → Watcher B takes flock on next 400ms tick.</text>
+  <text x="56" y="354" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="11" font-weight="700">1. Graceful Reload:</text>
+  <text x="196" y="354" fill="#cbd5e1" font-family="-apple-system, sans-serif" font-size="12">Magpie closes old host stdin → plugin stops Watcher A immediately → Watcher B acquires flock on next 400ms tick.</text>
 
-  <text x="56" y="368" fill="#34d399" font-family="ui-monospace, monospace" font-size="11" font-weight="700">2. Hard SIGKILL:</text>
-  <text x="192" y="368" fill="#cbd5e1" font-family="-apple-system, sans-serif" font-size="12">If Magpie kills old host after 2s → kernel closes stdin pipe + fires kqueue NOTE_EXIT → Watcher A exits in &lt;5ms (0 orphans).</text>
+  <text x="56" y="376" fill="#34d399" font-family="ui-monospace, monospace" font-size="11" font-weight="700">2. Hard SIGKILL:</text>
+  <text x="196" y="376" fill="#cbd5e1" font-family="-apple-system, sans-serif" font-size="12">If Magpie kills old host after 2s → kernel closes pipe + fires kqueue NOTE_EXIT → Watcher A exits in &lt;5ms (0 orphans).</text>
 
-  <text x="56" y="390" fill="#fbbf24" font-family="ui-monospace, monospace" font-size="11" font-weight="700">3. Concurrent Build:</text>
-  <text x="192" y="390" fill="#cbd5e1" font-family="-apple-system, sans-serif" font-size="12">Content-addressed binary name (arch + sha256) + atomic rename + mkdir build lock prevents overlapping compile races.</text>
+  <text x="56" y="398" fill="#fbbf24" font-family="ui-monospace, monospace" font-size="11" font-weight="700">3. Kernel Safety:</text>
+  <text x="196" y="398" fill="#cbd5e1" font-family="-apple-system, sans-serif" font-size="12">Re-verifies proc_pidpath + UID + TTY microseconds before SIGTERM; O_NOFOLLOW lock in 0700 dir prevents symlink attacks.</text>
 </svg>
